@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://api.anthropic.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#16161d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="译">
+<meta name="robots" content="noindex">
+<title>译</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/app.css?v=1">
+<script type="module" src="js/app.js?v=1"></script>
+</head>
+<body>
+<header class="topbar">
+  <h1 class="brand">译</h1>
+  <div class="topbar-actions">
+    <button type="button" class="ghost" data-open="sheet-options">选项</button>
+    <button type="button" class="ghost" data-open="sheet-history">历史</button>
+    <button type="button" class="ghost" data-open="sheet-settings">设置</button>
+  </div>
+</header>
+
+<main class="main">
+  <section class="card input-card">
+    <div class="preset-row">
+      <label class="inline-label" for="preset-select">预设</label>
+      <select id="preset-select"></select>
+      <span id="preset-dirty" class="muted small" hidden>（已改动）</span>
+    </div>
+
+    <div class="level-row">
+      <label for="level" class="inline-label">意译</label>
+      <input id="level" type="range" min="1" max="7" step="1">
+      <span id="level-label" class="level-label"></span>
+    </div>
+    <p id="level-desc" class="muted small level-desc"></p>
+
+    <div class="lang-row">
+      <span id="src-lang" class="src-lang">原文：自动识别</span>
+      <button type="button" id="swap" class="secondary" aria-label="互换方向" title="互换方向">互换</button>
+      <select id="target" aria-label="目标语言">
+        <option value="zh">中文</option>
+        <option value="en">英语</option>
+        <option value="ja">日语</option>
+      </select>
+    </div>
+
+    <textarea id="source" rows="5" placeholder="输入或粘贴要翻译的文字" autocapitalize="off" spellcheck="false"></textarea>
+    <input id="context" type="text" placeholder="语境说明（不翻译），如：讽刺" autocomplete="off">
+
+    <div class="actions">
+      <button type="button" id="clear" class="ghost">清空</button>
+      <button type="button" id="stop" class="secondary" hidden>停止</button>
+      <button type="button" id="translate" class="primary">翻译</button>
+    </div>
+    <p id="notice" class="notice small" hidden></p>
+  </section>
+
+  <section id="error" class="card error-card" hidden>
+    <strong id="error-title"></strong>
+    <p id="error-hint"></p>
+    <details><summary class="small">原始信息</summary><pre id="error-detail" class="small"></pre></details>
+  </section>
+
+  <div class="results">
+    <section class="card out-card" id="out-card" hidden>
+      <div class="card-head">
+        <h2>译文</h2>
+        <button type="button" id="copy" class="ghost">复制</button>
+      </div>
+      <div id="translation" class="translation" lang=""></div>
+      <p id="status" class="muted small"></p>
+    </section>
+    <section class="card out-card" id="explain-card" hidden>
+      <div class="card-head"><h2>讲解</h2></div>
+      <div id="explanation" class="explanation"></div>
+    </section>
+  </div>
+</main>
+
+<!-- 选项 -->
+<div class="sheet" id="sheet-options" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="opt-title">
+    <div class="sheet-head"><h2 id="opt-title">翻译选项</h2><button type="button" class="ghost" data-close>完成</button></div>
+    <div id="options-form" class="options-form"></div>
+    <label class="field-label" for="extra">附加要求</label>
+    <textarea id="extra" rows="3" placeholder="例如：人名保留英文；不要用感叹号"></textarea>
+    <h3>预设</h3>
+    <p class="muted small">预设保存上面的所有选项（不含模型和思考深度）。</p>
+    <div class="row">
+      <input id="preset-name" type="text" placeholder="预设名，例如：给教授发邮件" maxlength="40" autocomplete="off">
+      <button type="button" id="preset-save" class="secondary">保存为预设</button>
+    </div>
+    <ul id="preset-list" class="list"></ul>
+    <button type="button" id="options-reset" class="ghost">恢复默认选项</button>
+  </div>
+</div>
+
+<!-- 历史 -->
+<div class="sheet" id="sheet-history" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="hist-title">
+    <div class="sheet-head"><h2 id="hist-title">历史记录</h2><button type="button" class="ghost" data-close>完成</button></div>
+    <input id="history-search" type="search" placeholder="搜索原文或译文" autocomplete="off">
+    <div class="row wrap">
+      <button type="button" id="history-export" class="secondary">导出 JSON</button>
+      <button type="button" id="history-import-btn" class="secondary">导入 JSON</button>
+      <input id="history-import" type="file" accept="application/json,.json" hidden>
+      <button type="button" id="history-clear" class="danger">全部删除</button>
+    </div>
+    <p id="history-count" class="muted small"></p>
+    <ul id="history-list" class="list history-list"></ul>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="sheet-settings" hidden>
+  <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="set-title">
+    <div class="sheet-head"><h2 id="set-title">设置</h2><button type="button" class="ghost" data-close>完成</button></div>
+    <p id="key-first" class="notice small" hidden>第一次使用：请粘贴你的 Anthropic API 密钥。它只保存在这台设备的浏览器里，不会上传到别处（只随请求发给 api.anthropic.com）。</p>
+    <label class="field-label" for="api-key">API 密钥</label>
+    <div class="row">
+      <input id="api-key" type="password" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="sk-ant-…">
+      <button type="button" id="key-toggle" class="ghost" aria-pressed="false">显示</button>
+    </div>
+    <div class="row wrap">
+      <button type="button" id="key-save" class="primary">保存</button>
+      <button type="button" id="key-test" class="secondary">测试密钥</button>
+      <button type="button" id="key-clear" class="danger">清除</button>
+    </div>
+    <p id="key-status" class="small" role="status"></p>
+
+    <label class="field-label" for="model">模型</label>
+    <select id="model"></select>
+    <label class="field-label" for="effort">思考深度</label>
+    <select id="effort"></select>
+    <p class="muted small">深度越高，开始出字前等得越久，费用也越高。日常翻译用“低”即可。</p>
+
+    <h3>安全提示</h3>
+    <ul class="small tips">
+      <li>建议在 Anthropic Console 为这个网页单独建一把密钥，并给它所在的工作区设月度消费上限。</li>
+      <li>密钥以明文存在本机浏览器中。同一网址来源（同一个 github.io 账户下的其他页面）里的脚本理论上能读到它。</li>
+      <li>这个页面不加载任何第三方脚本，网络请求只允许发往 api.anthropic.com。</li>
+    </ul>
+
+    <h3>验收测试</h3>
+    <p class="muted small">8 个句子 × 第 1、4、7 档，共 24 次请求，用当前模型和思考深度跑。用 Sonnet 粗估约 0.3～0.6 美元。</p>
+    <button type="button" class="secondary" data-open="sheet-accept">打开验收测试</button>
+  </div>
+</div>
+
+<!-- 验收 -->
+<div class="sheet" id="sheet-accept" hidden>
+  <div class="sheet-panel wide" role="dialog" aria-modal="true" aria-labelledby="acc-title">
+    <div class="sheet-head"><h2 id="acc-title">验收测试</h2><button type="button" class="ghost" data-close>完成</button></div>
+    <div class="row wrap">
+      <button type="button" id="acc-run" class="primary">开始</button>
+      <button type="button" id="acc-stop" class="secondary" hidden>停止</button>
+      <button type="button" id="acc-copy" class="secondary" disabled>复制为 Markdown</button>
+      <button type="button" id="acc-download" class="secondary" disabled>下载 .md</button>
+    </div>
+    <p id="acc-status" class="small" role="status"></p>
+    <div class="table-wrap">
+      <table class="acc-table">
+        <thead><tr><th>#</th><th>原文</th><th>档</th><th>译文</th><th>讲解</th></tr></thead>
+        <tbody id="acc-body"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
